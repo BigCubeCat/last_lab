@@ -1,61 +1,50 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html>
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ESP32-C3 LED</title>
-  <style>
-    body {
-      font-family: sans-serif;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      margin: 0;
-      background: #121212;
-      color: #fff;
-    }
-    .card {
-      background: #1e1e1e;
-      padding: 25px;
-      border-radius: 16px;
-      text-align: center;
-      width: 280px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-    }
-    input[type="range"] {
-      width: 100%;
-      margin: 20px 0;
-      accent-color: #ff9800;
-      cursor: pointer;
-    }
-    .val {
-      font-size: 2rem;
-      font-weight: bold;
-      color: #ff9800;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32-C3 PWM Control</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+        .slider-container { margin: 20px auto; width: 80%; max-width: 400px; }
+        input[type="range"] { width: 100%; }
+        .value-display { font-size: 1.2em; font-weight: bold; color: #333; }
+    </style>
 </head>
 <body>
-  <div class="card">
-    <h3>Яркость LED</h3>
-    <div class="val"><span id="pct">0</span>%</div>
-    <input type="range" id="sld" min="0" max="255" value="0">
-  </div>
 
-  <script>
-    const sld = document.getElementById('sld');
-    const pct = document.getElementById('pct');
-    let timer;
+    <h1>ESP32-C3 PWM Control</h1>
 
-    sld.addEventListener('input', () => {
-      pct.textContent = Math.round((sld.value / 255) * 100);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        fetch('/led?val=' + sld.value);
-      }, 40);
-    });
-  </script>
+    <!-- Первый ползунок -->
+    <div class="slider-container">
+        <h3>Яркость LED (GPIO 8)</h3>
+        <input type="range" min="0" max="100" value="0" id="slider1" 
+               oninput="sendVal('/led', this.value, 'val1')">
+        <p>Уровень: <span id="val1" class="value-display">0</span>%</p>
+    </div>
+
+    <!-- Второй ползунок -->
+    <div class="slider-container">
+        <h3>ШИМ Сигнал (GPIO 9)</h3>
+        <input type="range" min="0" max="100" value="0" id="slider2" 
+               oninput="sendVal('/pwm', this.value, 'val2')">
+        <p>Уровень: <span id="val2" class="value-display">0</span>%</p>
+    </div>
+
+    <script>
+        function sendVal(url, percent, spanId) {
+            // Конвертируем проценты (0-100) в значение ШИМ (0-255)
+            let duty = Math.round(percent * 2.55);
+            
+            // Отправляем запрос на ESP32
+            fetch(url + '?val=' + duty);
+            
+            // Обновляем текст на странице
+            document.getElementById(spanId).innerText = percent;
+        }
+    </script>
+
 </body>
 </html>
+
 

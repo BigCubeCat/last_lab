@@ -5,15 +5,13 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/event_groups.h"
 #include "nvs_flash.h"
-#include <string.h>
-
 #include "output.h"
 #include "web.h"
+#include <string.h>
 
 #define WIFI_SSID "oneplus-fajita"
 #define WIFI_PASS "67676767"
 #define MAX_RETRY 5
-
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
 
@@ -45,7 +43,6 @@ static void event_handler(void *arg, esp_event_base_t event_base,
 
 void wifi_init_sta(void) {
   s_wifi_event_group = xEventGroupCreate();
-
   ESP_ERROR_CHECK(esp_netif_init());
   ESP_ERROR_CHECK(esp_event_loop_create_default());
   esp_netif_create_default_wifi_sta();
@@ -68,7 +65,6 @@ void wifi_init_sta(void) {
               .threshold.authmode = WIFI_AUTH_WPA2_PSK,
           },
   };
-
   ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
   ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
   ESP_ERROR_CHECK(esp_wifi_start());
@@ -76,7 +72,6 @@ void wifi_init_sta(void) {
   EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
                                          WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
                                          pdFALSE, pdFALSE, portMAX_DELAY);
-
   if (bits & WIFI_CONNECTED_BIT) {
     ESP_LOGI(TAG, "Подключено к SSID: %s", WIFI_SSID);
   } else if (bits & WIFI_FAIL_BIT) {
@@ -85,7 +80,10 @@ void wifi_init_sta(void) {
 }
 
 void app_main(void) {
-  pwm_init(8);
+  // Инициализируем два канала на разных пинах
+  pwm_init(8, LEDC_CHANNEL_0); // Первый ШИМ на GPIO 8
+  pwm_init(9, LEDC_CHANNEL_1); // Второй ШИМ на GPIO 9
+
   esp_err_t ret = nvs_flash_init();
   if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
       ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -95,6 +93,5 @@ void app_main(void) {
   ESP_ERROR_CHECK(ret);
 
   wifi_init_sta();
-
   start_webserver();
 }

@@ -1,0 +1,48 @@
+<button id="connect">Подключить Pico</button>
+<div id="output">Ожидание данных...</div>
+
+<script>
+  const btn = document.getElementById('connect');
+  const output = document.getElementById('output');
+
+  btn.addEventListener('click', async () => {
+    try {
+      // 1. Запрашиваем выбор порта (фильтр по Vendor ID Raspberry Pi: 0x2E8A)
+      const port = await navigator.serial.requestPort({
+        filters: [{ usbVendorId: 0x2E8A }]
+      });
+
+      // 2. Открываем порт (для USB CDC на Pico скорость не критична, но 115200 — стандарт)
+      await port.open({ baudRate: 115200 });
+
+      // 3. Настраиваем декодер текста
+      const textDecoder = new TextDecoderStream();
+      const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+      const reader = textDecoder.readable.getReader();
+
+      let buffer = '';
+
+      // 4. Читаем поток данных
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        
+        buffer += value;
+        const lines = buffer.split('\n');
+        // Оставляем неполную строку в буфере до следующего пакета
+        buffer = lines.pop(); 
+
+        for (const line of lines) {
+          const num = parseFloat(line.trim());
+          if (!isNaN(num)) {
+            output.textContent = `Значение: ${num}`;
+            // Здесь можно передавать num в график или расчёты
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Ошибка подключения:', err);
+    }
+  });
+</script>
+
