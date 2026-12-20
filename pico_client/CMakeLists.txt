@@ -19,14 +19,17 @@ target_include_directories(${EXE_NAME} PRIVATE
 )
 
 target_link_libraries(${EXE_NAME}
+    hardware_gpio
+    hardware_sync
     pico_stdlib
     hardware_pwm
     hardware_i2c
     hardware_dma
     hardware_pio
+    hardware_adc
 )
-
-pico_add_extra_outputs(${EXE_NAME})
 
 pico_enable_stdio_usb(${EXE_NAME} 1)
 pico_enable_stdio_uart(${EXE_NAME} 0)
+
+pico_add_extra_outputs(${EXE_NAME})

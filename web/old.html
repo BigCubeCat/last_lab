@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>PWM Monitor</title>
+
+    <style>
+        body {
+            font-family: sans-serif;
+            background: #171b24;
+            color: #eee;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        button {
+            padding: 12px 20px;
+            cursor: pointer;
+            border: none;
+            border-radius: 6px;
+            background: #3478db;
+            color: white;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+        }
+
+        .status {
+            margin-left: 15px;
+            color: #aaa;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 30px;
+        }
+
+        .card {
+            background: #242b38;
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .card span {
+            color: #aaa;
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .card strong {
+            font-size: 26px;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            background: #242b38;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 550px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>PWM Monitor</h1>
+
+    <button id="connect">
+        Подключить Pico
+    </button>
+
+    <span id="status" class="status">
+        Ожидание подключения
+    </span>
+
+    <div class="grid">
+
+        <div class="card">
+            <span>Частота</span>
+            <strong id="frequency">—</strong>
+        </div>
+
+        <div class="card">
+            <span>Duty cycle</span>
+            <strong id="duty">—</strong>
+        </div>
+
+        <div class="card">
+            <span>Период</span>
+            <strong id="period">—</strong>
+        </div>
+
+        <div class="card">
+            <span>Длительность HIGH</span>
+            <strong id="high">—</strong>
+        </div>
+
+    </div>
+
+    <h2>Форма сигнала</h2>
+
+    <p>
+        Условное отображение PWM по измеренным параметрам,
+        а не осциллограмма исходных отсчётов.
+    </p>
+
+    <canvas id="wave" width="900" height="220"></canvas>
+
+    <script>
+
+        const connectBtn = document.getElementById("connect");
+        const status = document.getElementById("status");
+
+        const freqEl = document.getElementById("frequency");
+        const dutyEl = document.getElementById("duty");
+        const periodEl = document.getElementById("period");
+        const highEl = document.getElementById("high");
+
+        const canvas = document.getElementById("wave");
+        const ctx = canvas.getContext("2d");
+
+
+        // Отрисовка PWM
+        function drawWave(duty, staticLevel = null) {
+
+            const w = canvas.width;
+            const h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const left = 35;
+            const right = w - 20;
+
+            const highY = 40;
+            const lowY = h - 40;
+
+            // Сетка
+            ctx.strokeStyle = "#384253";
+            ctx.lineWidth = 1;
+
+            for (let i = 0; i <= 5; i++) {
+                const y = 30 + i * 32;
+
+                ctx.beginPath();
+                ctx.moveTo(left, y);
+                ctx.lineTo(right, y);
+                ctx.stroke();
+            }
+
+            // Сигнал
+            ctx.strokeStyle = "#42a5f5";
+            ctx.lineWidth = 3;
+
+            ctx.beginPath();
+
+            if (staticLevel !== null) {
+
+                const y = staticLevel ? highY : lowY;
+
+                ctx.moveTo(left, y);
+                ctx.lineTo(right, y);
+
+            } else {
+
+                const cycles = 3;
+                const periodWidth = (right - left) / cycles;
+                const highWidth = periodWidth * duty / 100;
+
+                ctx.moveTo(left, lowY);
+
+                for (let i = 0; i < cycles; i++) {
+
+                    const x = left + i * periodWidth;
+
+                    ctx.lineTo(x, highY);
+                    ctx.lineTo(x + highWidth, highY);
+
+                    ctx.lineTo(x + highWidth, lowY);
+                    ctx.lineTo(x + periodWidth, lowY);
+                }
+            }
+
+            ctx.stroke();
+        }
+
+
+        // Обработка одной строки Serial
+        function processLine(line) {
+
+            const parts = line.trim().split(",");
+
+            if (parts.length !== 3) {
+                return;
+            }
+
+            const periodUs = Number(parts[0]);
+            const highUs = Number(parts[1]);
+            const level = Number(parts[2]);
+
+            if (
+                !Number.isFinite(periodUs) ||
+                !Number.isFinite(highUs) ||
+                (level !== 0 && level !== 1)
+            ) {
+                return;
+            }
+
+            // Сигнал не имеет измеренного периода
+            if (periodUs <= 0) {
+
+                freqEl.textContent = "—";
+                dutyEl.textContent = "—";
+                periodEl.textContent = "—";
+                highEl.textContent = "—";
+
+                status.textContent =
+                    "Статический уровень: " +
+                    (level ? "HIGH" : "LOW");
+
+                drawWave(0, level);
+
+                return;
+            }
+
+            // Ограничиваем значение на случай погрешностей измерения
+            const validHighUs = Math.max(
+                0,
+                Math.min(highUs, periodUs)
+            );
+
+            // Вычисляем частоту
+            const frequency = 1000000 / periodUs;
+
+            // Вычисляем duty cycle
+            const duty = validHighUs / periodUs * 100;
+
+            freqEl.textContent =
+                frequency >= 1000
+                    ? (frequency / 1000).toFixed(2) + " kHz"
+                    : frequency.toFixed(1) + " Hz";
+
+            dutyEl.textContent =
+                duty.toFixed(1) + "%";
+
+            periodEl.textContent =
+                periodUs + " µs";
+
+            highEl.textContent =
+                validHighUs + " µs";
+
+            status.textContent = "PWM обнаружен";
+
+            drawWave(duty);
+        }
+
+
+        // Подключение Pico
+        connectBtn.addEventListener("click", async () => {
+
+            if (!("serial" in navigator)) {
+                status.textContent =
+                    "Web Serial API недоступен";
+                return;
+            }
+
+            connectBtn.disabled = true;
+
+            let port = null;
+            let reader = null;
+            let readableClosed = null;
+
+            try {
+
+                // Выбираем Raspberry Pi Pico
+                port = await navigator.serial.requestPort({
+                    filters: [
+                        { usbVendorId: 0x2E8A }
+                    ]
+                });
+
+                await port.open({
+                    baudRate: 115200
+                });
+
+                status.textContent = "Pico подключён";
+
+                // Создаём текстовый поток
+                const decoder = new TextDecoderStream();
+
+                readableClosed =
+                    port.readable.pipeTo(decoder.writable);
+
+                reader = decoder.readable.getReader();
+
+                let buffer = "";
+
+                // Читаем данные
+                while (true) {
+
+                    const { value, done } = await reader.read();
+
+                    if (done) {
+                        break;
+                    }
+
+                    buffer += value;
+
+                    const lines = buffer.split(/\r?\n/);
+
+                    // Незавершённую строку оставляем в буфере
+                    buffer = lines.pop() ?? "";
+
+                    for (const line of lines) {
+                        processLine(line);
+                    }
+                }
+
+            } catch (error) {
+
+                console.error(error);
+
+                status.textContent =
+                    "Ошибка: " + error.message;
+
+            } finally {
+
+                if (reader) {
+                    reader.releaseLock();
+                }
+
+                if (readableClosed) {
+                    await readableClosed.catch(() => {});
+                }
+
+                if (port) {
+                    await port.close().catch(() => {});
+                }
+
+                connectBtn.disabled = false;
+            }
+        });
+
+
+        // Начальное состояние
+        drawWave(0, 0);
+
+    </script>
+
+</body>
+</html>

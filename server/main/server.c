@@ -9,9 +9,9 @@
 #include "web.h"
 #include <string.h>
 
-#define WIFI_SSID "oneplus-fajita"
-#define WIFI_PASS "67676767"
-#define MAX_RETRY 5
+#define WIFI_SSID "KaHypa"
+#define WIFI_PASS "diy@or@die"
+#define MAX_RETRY 256
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
 
@@ -81,15 +81,21 @@ void wifi_init_sta(void) {
 
 void app_main(void) {
   // Инициализируем два канала на разных пинах
-  pwm_init(8, LEDC_CHANNEL_0); // Первый ШИМ на GPIO 8
-  pwm_init(9, LEDC_CHANNEL_1); // Второй ШИМ на GPIO 9
+  // Первый PWM — GPIO3
+  pwm_init(8, LEDC_CHANNEL_0);
 
+  // Второй PWM — GPIO10
+  pwm_init(10, LEDC_CHANNEL_1);
+
+  // Остальная инициализация остаётся прежней
   esp_err_t ret = nvs_flash_init();
+
   if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
       ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
     ESP_ERROR_CHECK(nvs_flash_erase());
     ret = nvs_flash_init();
   }
+
   ESP_ERROR_CHECK(ret);
 
   wifi_init_sta();

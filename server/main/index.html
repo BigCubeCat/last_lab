@@ -1,50 +1,184 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ESP32-C3 PWM Control</title>
     <style>
-        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
-        .slider-container { margin: 20px auto; width: 80%; max-width: 400px; }
-        input[type="range"] { width: 100%; }
-        .value-display { font-size: 1.2em; font-weight: bold; color: #333; }
+        :root {
+            color-scheme: light;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        body {
+            max-width: 720px;
+            margin: 40px auto;
+            padding: 0 20px;
+            color: #20242b;
+            background: #f5f7fa;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 32px;
+        }
+
+        .slider-container {
+            margin: 18px 0;
+            padding: 20px 22px;
+            background: #fff;
+            border: 1px solid #e1e6ed;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgb(20 30 50 / 5%);
+        }
+
+        .slider-container h3 {
+            margin: 0 0 14px;
+            font-size: 1.05rem;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: #2563eb;
+            cursor: pointer;
+        }
+
+        .value-display {
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .hint {
+            margin: 8px 0 0;
+            color: #687386;
+            font-size: .88rem;
+            line-height: 1.4;
+        }
+
+        #frequencyStatus {
+            min-height: 1.2em;
+            color: #687386;
+            font-size: .88rem;
+        }
+
+        #frequencyStatus.error {
+            color: #b42318;
+        }
     </style>
 </head>
 <body>
-
     <h1>ESP32-C3 PWM Control</h1>
 
-    <!-- Первый ползунок -->
-    <div class="slider-container">
-        <h3>Яркость LED (GPIO 8)</h3>
-        <input type="range" min="0" max="100" value="0" id="slider1" 
-               oninput="sendVal('/led', this.value, 'val1')">
+    <section class="slider-container">
+        <h3>Яркость LED (GPIO3)</h3>
+        <input type="range" min="0" max="100" value="0" id="slider1">
         <p>Уровень: <span id="val1" class="value-display">0</span>%</p>
-    </div>
+    </section>
 
-    <!-- Второй ползунок -->
-    <div class="slider-container">
-        <h3>ШИМ Сигнал (GPIO 9)</h3>
-        <input type="range" min="0" max="100" value="0" id="slider2" 
-               oninput="sendVal('/pwm', this.value, 'val2')">
+    <section class="slider-container">
+        <h3>ШИМ-сигнал (GPIO10)</h3>
+        <input type="range" min="0" max="100" value="0" id="slider2">
         <p>Уровень: <span id="val2" class="value-display">0</span>%</p>
-    </div>
+    </section>
+
+    <section class="slider-container">
+        <h3>Частота PWM</h3>
+        <input
+            type="range"
+            min="0"
+            max="10000"
+            step="1"
+            value="914"
+            id="frequencySlider"
+            aria-label="Частота PWM"
+        >
+        <p>Частота: <span id="frequencyValue" class="value-display">5000 Гц</span></p>
+        <p class="hint">
+            Диапазон 10–9000 Гц. Шкала логарифмическая, поэтому низкие частоты
+            можно регулировать точнее. Частота меняется одновременно на GPIO3 и GPIO10.
+        </p>
+        <p id="frequencyStatus" role="status" aria-live="polite"></p>
+    </section>
 
     <script>
-        function sendVal(url, percent, spanId) {
-            // Конвертируем проценты (0-100) в значение ШИМ (0-255)
-            let duty = Math.round(percent * 2.55);
-            
-            // Отправляем запрос на ESP32
-            fetch(url + '?val=' + duty);
-            
-            // Обновляем текст на странице
-            document.getElementById(spanId).innerText = percent;
-        }
-    </script>
+        const FREQUENCY_MIN = 10;
+        const FREQUENCY_MAX = 9000;
+        const FREQUENCY_SLIDER_MAX = 10000;
 
+        const frequencySlider = document.getElementById("frequencySlider");
+        const frequencyValue = document.getElementById("frequencyValue");
+        const frequencyStatus = document.getElementById("frequencyStatus");
+
+        let frequencySendTimeout = null;
+
+        // Перевод позиции ползунка в частоту по логарифмической шкале.
+        function sliderToFrequency(position) {
+            const ratio = position / FREQUENCY_SLIDER_MAX;
+            return Math.round(
+                FREQUENCY_MIN * Math.pow(FREQUENCY_MAX / FREQUENCY_MIN, ratio)
+            );
+        }
+
+        function frequencyToSlider(frequency) {
+            const ratio = Math.log(frequency / FREQUENCY_MIN) /
+                          Math.log(FREQUENCY_MAX / FREQUENCY_MIN);
+            return Math.round(ratio * FREQUENCY_SLIDER_MAX);
+        }
+
+        function formatFrequency(frequency) {
+            return frequency.toLocaleString("ru-RU") + " Гц";
+        }
+
+        async function sendFrequency(frequency) {
+            frequencyStatus.textContent = "Отправка настройки...";
+            frequencyStatus.classList.remove("error");
+
+            try {
+                const response = await fetch(`/frequency?freq=${frequency}`);
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                frequencyStatus.textContent = "Частота применена";
+            } catch (error) {
+                console.error("Не удалось изменить частоту PWM:", error);
+                frequencyStatus.textContent = "Ошибка отправки настройки";
+                frequencyStatus.classList.add("error");
+            }
+        }
+
+        function updateFrequencyFromSlider() {
+            const frequency = sliderToFrequency(Number(frequencySlider.value));
+            frequencyValue.textContent = formatFrequency(frequency);
+
+            // Не отправляем запрос на каждом микрошаге движения ползунка.
+            clearTimeout(frequencySendTimeout);
+            frequencySendTimeout = setTimeout(() => {
+                sendFrequency(frequency);
+            }, 120);
+        }
+
+        function sendDuty(url, percent, valueElementId) {
+            const duty = Math.round(percent * 2.55);
+            document.getElementById(valueElementId).textContent = percent;
+
+            fetch(`${url}?val=${duty}`).catch((error) => {
+                console.error("Не удалось изменить duty cycle:", error);
+            });
+        }
+
+        document.getElementById("slider1").addEventListener("input", (event) => {
+            sendDuty("/led", event.target.value, "val1");
+        });
+
+        document.getElementById("slider2").addEventListener("input", (event) => {
+            sendDuty("/pwm", event.target.value, "val2");
+        });
+
+        frequencySlider.addEventListener("input", updateFrequencyFromSlider);
+
+        // При загрузке интерфейса сервер уже настроен на 5000 Гц.
+        frequencySlider.value = frequencyToSlider(5000);
+        frequencyValue.textContent = formatFrequency(5000);
+    </script>
 </body>
 </html>
-
-
