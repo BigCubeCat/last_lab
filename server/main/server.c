@@ -9,8 +9,8 @@
 #include "web.h"
 #include <string.h>
 
-#define WIFI_SSID "KaHypa"
-#define WIFI_PASS "diy@or@die"
+#define WIFI_SSID "_"
+#define WIFI_PASS "SYNCPASS"
 #define MAX_RETRY 256
 #define WIFI_CONNECTED_BIT BIT0
 #define WIFI_FAIL_BIT BIT1
@@ -68,7 +68,7 @@ void wifi_init_sta(void) {
   ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
   ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
   ESP_ERROR_CHECK(esp_wifi_start());
-
+  ESP_ERROR_CHECK(esp_wifi_set_max_tx_power(34));
   EventBits_t bits = xEventGroupWaitBits(s_wifi_event_group,
                                          WIFI_CONNECTED_BIT | WIFI_FAIL_BIT,
                                          pdFALSE, pdFALSE, portMAX_DELAY);

@@ -1,476 +1,487 @@
 <!doctype html>
 <html lang="ru">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Pico Serial Oscilloscope</title>
+  <title>Осциллограф Raspberry Pi Pico</title>
   <style>
     :root {
-      color-scheme: dark;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #0b1120;
-      color: #e5edf8;
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      background: #e8edf2;
+      color: #000000;
     }
 
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
 
     body {
       margin: 0;
-      min-height: 100vh;
-      padding: 28px;
-      background: radial-gradient(ellipse at top, #17243b 0, #0b1120 55%);
+      padding: 24px;
     }
 
-    main { max-width: 1100px; margin: 0 auto; }
+    main {
+      width: min(100%, 1000px);
+      margin: 0 auto;
+    }
 
-    h1 { margin: 0 0 6px; font-size: clamp(24px, 4vw, 34px); }
-    .subtitle { margin: 0 0 24px; color: #91a2bc; }
-
-    .panel {
-      background: rgba(17, 27, 45, .92);
-      border: 1px solid #263750;
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 14px 40px rgba(0, 0, 0, .18);
+    h1 {
+      margin: 0 0 16px;
+      font-size: 24px;
+      font-weight: 600;
     }
 
     .toolbar {
       display: flex;
+      align-items: center;
       flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 16px;
+      gap: 12px;
+      margin-bottom: 14px;
     }
 
-    button, select {
-      min-height: 40px;
-      border: 1px solid #344964;
-      border-radius: 8px;
-      padding: 8px 13px;
-      background: #17263d;
-      color: #e5edf8;
+    button {
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 16px;
+      background: #0a4988;
+      color: white;
       font: inherit;
+      cursor: pointer;
     }
 
-    button { cursor: pointer; font-weight: 600; }
-    button.primary { background: #1768d2; border-color: #287ee8; }
-    button:disabled, select:disabled { opacity: .48; cursor: not-allowed; }
-    button:not(:disabled):hover { filter: brightness(1.13); }
+    button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
 
-    .baud-label { color: #a9bad1; font-size: 14px; margin-left: 8px; }
-    .status {
-      margin-left: auto;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      color: #a9bad1;
+    #status,
+    #latest {
+      color: #bac6d2;
       font-size: 14px;
     }
-    .status::before {
-      content: "";
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #64748b;
-    }
-    .status.connected::before { background: #35d49a; box-shadow: 0 0 10px #35d49a88; }
-    .status.error::before { background: #fb7185; }
 
-    .metrics {
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 16px;
+    canvas {
+      display: block;
+      width: 100%;
+      height: 420px;
+      border: 1px solid #434343;
+      border-radius: 8px;
+      background: #FFFFFF;
     }
-    .metric {
-      min-width: 0;
-      padding: 14px;
-      border: 1px solid #263750;
-      border-radius: 10px;
-      background: #101b2e;
-    }
-    .metric-label { color: #91a2bc; font-size: 12px; margin-bottom: 7px; }
-    .metric-value {
-      overflow: hidden;
-      color: #f1f6ff;
-      font-size: clamp(19px, 2.4vw, 26px);
-      font-weight: 650;
-      font-variant-numeric: tabular-nums;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .metric-unit { color: #91a2bc; font-size: 13px; font-weight: 400; }
-    .level-high { color: #35d49a; }
-    .level-low { color: #fbbf24; }
 
-    .chart-heading {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .chart-heading h2 { margin: 0; font-size: 17px; }
-    .chart-note { color: #91a2bc; font-size: 12px; }
-
-    .chart-wrap {
-      height: 390px;
-      min-height: 260px;
-      overflow: hidden;
-      border: 1px solid #263750;
-      border-radius: 9px;
-      background: #091321;
-    }
-    canvas { display: block; width: 100%; height: 100%; }
-
-    .footer-note {
-      margin: 14px 2px 0;
-      color: #91a2bc;
+    .hint {
+      margin-top: 10px;
+      color: #9eacba;
       font-size: 13px;
-      line-height: 1.55;
+      line-height: 1.5;
     }
-    code { color: #c4d8f5; }
 
-    @media (max-width: 720px) {
-      body { padding: 16px; }
-      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .status { width: 100%; margin-left: 0; }
-      .chart-wrap { height: 310px; }
+    .container {
+      margin: 18px 0;
+      padding: 20px 22px;
+      background: #fff;
+      border: 1px solid #e1e6ed;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgb(20 30 50 / 5%);
+    }
+
+    .container h3 {
+      margin: 0 0 16px;
+      font-size: 1.05rem;
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    input[type="number"],
+    select {
+      box-sizing: border-box;
+      min-width: 110px;
+      padding: 9px 12px;
+      border: 1px solid #cbd3df;
+      border-radius: 8px;
+      background: #fff;
+      color: #20242b;
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="number"]:focus,
+    select:focus {
+      outline: 2px solid #2563eb;
+      outline-offset: 2px;
+    }
+
+    .value-display {
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hint {
+      margin: 12px 0 0;
+      color: #687386;
+      font-size: .88rem;
+      line-height: 1.5;
+    }
+
+    .status {
+      min-height: 1.2em;
+      margin: 10px 0 0;
+      color: #687386;
+      font-size: .88rem;
+    }
+
+    .status.error {
+      color: #b42318;
+    }
+
+    .status.success {
+      color: #16803c;
+    }
+
+    .unit {
+      color: #687386;
+      margin-left: 5px;
+    }
+
+    @media (max-width: 480px) {
+      .field {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      input[type="number"],
+      select {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 12px;
+      }
+
+      canvas {
+        height: 320px;
+      }
     }
   </style>
 </head>
+
 <body>
-<main>
-  <h1>Pico Serial Oscilloscope</h1>
-  <p class="subtitle">Мониторинг АЦП и параметров PWM через USB CDC</p>
+  <main>
+    <h1>Осциллограф Raspberry Pi Pico</h1>
 
-  <section class="panel">
     <div class="toolbar">
-      <button id="connectBtn" class="primary">Подключить Pico</button>
-      <button id="disconnectBtn" disabled>Отключить</button>
-      <button id="clearBtn">Очистить график</button>
-      <label class="baud-label" for="baudRate">Скорость:</label>
-      <select id="baudRate">
-        <option value="9600">9600</option>
-        <option value="57600">57600</option>
-        <option value="115200" selected>115200</option>
-        <option value="230400">230400</option>
-      </select>
-      <span id="status" class="status">Не подключено</span>
+      <button id="connectButton" type="button">Подключить Pico</button>
+      <span id="status">Не подключено</span>
+      <span id="latest">ADC: —</span>
     </div>
 
-    <div class="metrics">
-      <div class="metric">
-        <div class="metric-label">Напряжение</div>
-        <div class="metric-value"><span id="voltage">—</span> <span class="metric-unit">В</span></div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">ADC raw</div>
-        <div class="metric-value" id="raw">—</div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">Логический уровень</div>
-        <div class="metric-value" id="level">—</div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">Период</div>
-        <div class="metric-value"><span id="period">—</span> <span class="metric-unit">мс</span></div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">Частота</div>
-        <div class="metric-value"><span id="frequency">—</span> <span class="metric-unit">Гц</span></div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">Длительность HIGH</div>
-        <div class="metric-value"><span id="highTime">—</span> <span class="metric-unit">мс</span></div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">Duty cycle</div>
-        <div class="metric-value"><span id="duty">—</span> <span class="metric-unit">%</span></div>
-      </div>
-      <div class="metric">
-        <div class="metric-label">Получено измерений</div>
-        <div class="metric-value" id="count">0</div>
-      </div>
-    </div>
+    <canvas id="scope" aria-label="График показаний АЦП"></canvas>
 
-    <div class="chart-heading">
-      <h2>Напряжение — 2-я колонка CSV (voltage_v)</h2>
-      <span class="chart-note">Окно: последние 10 секунд · диапазон: 0–3,3 В</span>
-    </div>
-    <div class="chart-wrap">
-      <canvas id="chart" aria-label="График напряжения ADC0"></canvas>
-    </div>
-    <p class="footer-note">
-      Пунктирная линия показывает порог <code>1,65 В</code> из прошивки.
-      График строится исключительно по значению <code>voltage_v</code> из второй колонки CSV.
+    <p class="hint">
+      Ожидается одна строка на отсчёт: <code>значение</code> или
+      <code>номер,значение</code>. Во втором формате график использует вторую колонку.
+      Диапазон по вертикали: 0–4095 (12-битный АЦП).
     </p>
-  </section>
-</main>
 
-<script>
-  const connectBtn = document.getElementById('connectBtn');
-  const disconnectBtn = document.getElementById('disconnectBtn');
-  const clearBtn = document.getElementById('clearBtn');
-  const baudRate = document.getElementById('baudRate');
-  const statusEl = document.getElementById('status');
-  const canvas = document.getElementById('chart');
-  const ctx = canvas.getContext('2d');
+    <section class="container">
+      <h3 id="countTitle">Ширина</h3>
 
-  const WINDOW_MS = 10_000;
-  const MAX_VOLTAGE = 3.3;
-  const ADC_THRESHOLD_V = 1.65;
-  // История графика: сохраняем именно напряжение из второй колонки CSV.
-  const voltageSamples = [];
+      <div class="field">
+        <label for="count">
+          Уровень:
+        </label>
 
-  let port = null;
-  let reader = null;
-  let reading = false;
-  let receivedCount = 0;
+        <div>
+          <input type="number" id="count" min="100" max="1000000" step="1" value="1000">
+          <span class="unit"></span>
+        </div>
+      </div>
 
-  function setStatus(message, state = '') {
-    statusEl.textContent = message;
-    statusEl.className = `status ${state}`;
-  }
+      <p class="hint" id="countHint">
+        Значение от 100 до 1000000.
+      </p>
+    </section>
+  </main>
 
-  function setText(id, value) {
-    document.getElementById(id).textContent = value;
-  }
+  <script>
+    // Настройки обмена и графика.
+    const BAUD_RATE = 115200;
+    const ADC_MAX = 4095;
+    const ADC_REFERENCE_VOLTAGE = 3.3;
+    let visibleSamples = 5000;
 
-  function processLine(line) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.toLowerCase().startsWith('adc_raw')) return;
+    const canvas = document.getElementById('scope');
+    const ctx = canvas.getContext('2d');
+    const connectButton = document.getElementById('connectButton');
+    const statusElement = document.getElementById('status');
+    const latestElement = document.getElementById('latest');
+    const countElement = document.getElementById('count');
 
-    const fields = trimmed.split(',');
-    if (fields.length < 5) return;
+    countElement.addEventListener("change", () => {
+      const value = Number(countElement.value); // или +countElement.value
 
-    const raw = Number(fields[0]);
-    // Вторая колонка CSV — voltage_v. Именно это значение выводится на график.
-    const voltage = Number(fields[1]);
-    const periodUs = Number(fields[2]);
-    const highUs = Number(fields[3]);
-    const level = Number(fields[4]);
+      if (!Number.isFinite(value)) return;
 
-    if (![raw, voltage, periodUs, highUs, level].every(Number.isFinite)) return;
+      // зажимаем в допустимый диапазон (min/max из разметки)
+      visibleSamples = Math.min(1000000, Math.max(100, Math.round(value)));
 
-    const now = performance.now();
-    voltageSamples.push({ time: now, voltage });
+      // при желании — нормализовать поле ввода
+      countElement.value = visibleSamples;
 
-    while (voltageSamples.length && now - voltageSamples[0].time > WINDOW_MS) {
-      voltageSamples.shift();
+      console.log("visibleSamples =", visibleSamples);
+    });
+
+    const samples = [];
+
+    let port = null;
+    let reader = null;
+    let readTask = null;
+    let lineBuffer = '';
+
+    function setStatus(message) {
+      statusElement.textContent = message;
     }
 
-    receivedCount++;
-    setText('voltage', voltage.toFixed(3));
-    setText('raw', Math.round(raw).toString());
+    function addSample(value) {
+      if (!Number.isFinite(value)) return;
 
-    const levelEl = document.getElementById('level');
-    levelEl.textContent = level ? 'HIGH' : 'LOW';
-    levelEl.className = `metric-value ${level ? 'level-high' : 'level-low'}`;
+      // Ограничиваем значение диапазоном 12-битного ADC.
+      value = Math.max(0, Math.min(ADC_MAX, value));
+      samples.push(value);
 
-    if (periodUs > 0) {
-      setText('period', (periodUs / 1000).toFixed(3));
-      setText('frequency', (1_000_000 / periodUs).toFixed(2));
-      setText('highTime', (highUs / 1000).toFixed(3));
-      setText('duty', (highUs / periodUs * 100).toFixed(1));
-    } else {
-      setText('period', '—');
-      setText('frequency', '—');
-      setText('highTime', '—');
-      setText('duty', '—');
+      if (samples.length > visibleSamples) {
+        samples.shift();
+      }
+
+      const voltage = value * ADC_REFERENCE_VOLTAGE / ADC_MAX;
+      latestElement.textContent =
+        `ADC: ${Math.round(value)} (${voltage.toFixed(3)} В)`;
     }
 
-    setText('count', receivedCount.toString());
-    drawChart();
-  }
+    function parseLine(line) {
+      line = line.trim();
+      if (!line) return;
 
-  async function connect() {
-    if (!('serial' in navigator)) {
-      setStatus('Web Serial недоступен в этом браузере', 'error');
-      return;
+      // Поддерживаются оба формата:
+      // 2048       — одно значение в строке;
+      // 123,2048   — номер отсчёта и значение.
+      const columns = line.split(/[\s,;]+/).filter(Boolean);
+      const valueText = columns.length >= 2 ? columns[1] : columns[0];
+      const value = Number(valueText);
+
+      // Текстовые сообщения и заголовки просто игнорируются.
+      if (Number.isFinite(value)) {
+        addSample(value);
+      }
     }
 
-    connectBtn.disabled = true;
-    try {
-      // Диалог выбора COM-порта / /dev/ttyACM* должен открываться по нажатию кнопки.
-      port = await navigator.serial.requestPort();
-      await port.open({ baudRate: Number(baudRate.value) });
-
-      reading = true;
-      disconnectBtn.disabled = false;
-      baudRate.disabled = true;
-      setStatus('Подключено', 'connected');
-
-      reader = port.readable.getReader();
+    async function readSerial(activeReader) {
       const decoder = new TextDecoder();
-      let buffer = '';
 
-      while (reading) {
-        const { value, done } = await reader.read();
-        if (done) break;
+      try {
+        while (true) {
+          const { value, done } = await activeReader.read();
+          if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split(/\r?\n/);
-        buffer = lines.pop() ?? '';
-        for (const line of lines) processLine(line);
+          lineBuffer += decoder.decode(value, { stream: true });
+
+          const lines = lineBuffer.split('\n');
+          lineBuffer = lines.pop();
+
+          for (const line of lines) {
+            parseLine(line);
+          }
+        }
+      } catch (error) {
+        if (port) {
+          setStatus(`Ошибка чтения: ${error.message}`);
+        }
+      } finally {
+        try {
+          activeReader.releaseLock();
+        } catch (_) {
+          // Поток мог быть уже закрыт браузером.
+        }
+
+        if (reader === activeReader) {
+          reader = null;
+        }
       }
-    } catch (error) {
-      if (error.name === 'NotFoundError') {
-        setStatus('Порт не выбран');
-      } else {
-        console.error(error);
-        setStatus(`Ошибка: ${error.message}`, 'error');
-      }
-    } finally {
-      reading = false;
+    }
 
-      if (reader) {
-        try { reader.releaseLock(); } catch (error) { console.warn(error); }
-        reader = null;
+    async function connect() {
+      if (!('serial' in navigator)) {
+        setStatus('Web Serial недоступен. Откройте страницу в браузере с поддержкой Web Serial.');
+        return;
       }
 
-      if (port) {
-        try { await port.close(); } catch (error) { console.warn(error); }
+      connectButton.disabled = true;
+
+      try {
+        // Выбор USB CDC-порта должен выполняться непосредственно
+        // после нажатия пользователем кнопки.
+        const selectedPort = await navigator.serial.requestPort();
+        await selectedPort.open({ baudRate: BAUD_RATE });
+
+        port = selectedPort;
+        lineBuffer = '';
+        reader = port.readable.getReader();
+        readTask = readSerial(reader);
+
+        connectButton.textContent = 'Отключить';
+        setStatus('Подключено');
+      } catch (error) {
+        if (port) {
+          try { await port.close(); } catch (_) { }
+        }
         port = null;
+        reader = null;
+        readTask = null;
+        setStatus(`Не удалось подключиться: ${error.message}`);
+      } finally {
+        connectButton.disabled = false;
       }
+    }
 
-      connectBtn.disabled = false;
-      disconnectBtn.disabled = true;
-      baudRate.disabled = false;
-      if (!statusEl.classList.contains('error') && statusEl.textContent !== 'Порт не выбран') {
+    async function disconnect() {
+      connectButton.disabled = true;
+      const activePort = port;
+      const activeReader = reader;
+
+      try {
+        if (activeReader) {
+          await activeReader.cancel();
+        }
+        if (readTask) {
+          await readTask;
+        }
+        if (activePort) {
+          await activePort.close();
+        }
+      } catch (error) {
+        setStatus(`Ошибка отключения: ${error.message}`);
+      } finally {
+        port = null;
+        reader = null;
+        readTask = null;
+        connectButton.textContent = 'Подключить Pico';
+        connectButton.disabled = false;
         setStatus('Не подключено');
       }
     }
-  }
 
-  async function disconnect() {
-    reading = false;
-    if (reader) {
-      try { await reader.cancel(); } catch (error) { console.warn(error); }
+    connectButton.addEventListener('click', () => {
+      if (port) {
+        disconnect();
+      } else {
+        connect();
+      }
+    });
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const pixelRatio = window.devicePixelRatio || 1;
+      const width = Math.max(1, Math.round(rect.width * pixelRatio));
+      const height = Math.max(1, Math.round(rect.height * pixelRatio));
+
+      if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+      }
     }
-  }
 
-  function resizeCanvas() {
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    canvas.height = Math.max(1, Math.round(rect.height * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawChart();
-  }
+    function draw() {
+      resizeCanvas();
 
-  function drawChart() {
-    const rect = canvas.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
-    if (!width || !height) return;
+      const pixelRatio = window.devicePixelRatio || 1;
+      const width = canvas.width / pixelRatio;
+      const height = canvas.height / pixelRatio;
 
-    const left = 62;
-    const right = 18;
-    const top = 18;
-    const bottom = 34;
-    const plotWidth = width - left - right;
-    const plotHeight = height - top - bottom;
-    const now = performance.now();
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
 
-    ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#091321';
-    ctx.fillRect(0, 0, width, height);
+      const left = 52;
+      const right = 14;
+      const top = 14;
+      const bottom = 30;
+      const plotWidth = Math.max(1, width - left - right);
+      const plotHeight = Math.max(1, height - top - bottom);
 
-    ctx.font = '11px system-ui, sans-serif';
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#263750';
-    ctx.fillStyle = '#91a2bc';
-
-    // Горизонтальная сетка и шкала напряжения.
-    for (let i = 0; i <= 6; i++) {
-      const voltage = i * MAX_VOLTAGE / 6;
-      const y = top + plotHeight - (voltage / MAX_VOLTAGE) * plotHeight;
-      ctx.beginPath();
-      ctx.moveTo(left, y);
-      ctx.lineTo(width - right, y);
-      ctx.stroke();
+      // Горизонтальная сетка и подписи значений ADC.
+      ctx.font = '12px system-ui, sans-serif';
       ctx.textAlign = 'right';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${voltage.toFixed(2)} V`, left - 9, y);
-    }
+      ctx.lineWidth = 1;
 
-    // Вертикальная сетка: от -10 до 0 секунд.
-    for (let i = 0; i <= 5; i++) {
-      const x = left + plotWidth * i / 5;
-      ctx.beginPath();
-      ctx.moveTo(x, top);
-      ctx.lineTo(x, top + plotHeight);
-      ctx.stroke();
+      for (let i = 0; i <= 4; i++) {
+        const value = Math.round(ADC_MAX * (1 - i / 4));
+        const y = top + plotHeight * i / 4;
+
+        ctx.strokeStyle = '#283746';
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(left + plotWidth, y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#9eacba';
+        ctx.fillText(String(value), left - 8, y);
+      }
+
+      // Вертикальная сетка.
       ctx.textAlign = 'center';
       ctx.textBaseline = 'top';
-      ctx.fillText(`${i * 2 - 10} s`, x, top + plotHeight + 9);
+      for (let i = 0; i <= 10; i++) {
+        const x = left + plotWidth * i / 10;
+        ctx.strokeStyle = '#1d2a36';
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, top + plotHeight);
+        ctx.stroke();
+      }
+
+      // Подпись оси X.
+      ctx.fillStyle = '#9eacba';
+      ctx.fillText('Отсчёты', left + plotWidth / 2, top + plotHeight + 10);
+
+      // График последних visibleSamples отсчётов.
+      if (samples.length > 1) {
+        ctx.strokeStyle = 'green';
+        ctx.lineWidth = 1.7;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+
+        for (let i = 0; i < samples.length; i++) {
+          const x = left + (i / (visibleSamples - 1)) * plotWidth;
+          const y = top + (1 - samples[i] / ADC_MAX) * plotHeight;
+
+          if (i === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(draw);
     }
 
-    // Порог компаратора из прошивки: 1,65 В.
-    const thresholdY = top + plotHeight - (ADC_THRESHOLD_V / MAX_VOLTAGE) * plotHeight;
-    ctx.save();
-    ctx.setLineDash([6, 5]);
-    ctx.strokeStyle = '#d6a64b';
-    ctx.beginPath();
-    ctx.moveTo(left, thresholdY);
-    ctx.lineTo(width - right, thresholdY);
-    ctx.stroke();
-    ctx.restore();
-
-    if (!voltageSamples.length) {
-      ctx.fillStyle = '#91a2bc';
-      ctx.font = '14px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('Ожидание данных от Pico…', left + plotWidth / 2, top + plotHeight / 2);
-      return;
-    }
-
-    const visibleSamples = voltageSamples.filter(sample => now - sample.time <= WINDOW_MS);
-    if (!visibleSamples.length) return;
-
-    const xFor = time => left + ((time - (now - WINDOW_MS)) / WINDOW_MS) * plotWidth;
-    const yFor = voltage => top + plotHeight - (Math.max(0, Math.min(MAX_VOLTAGE, voltage)) / MAX_VOLTAGE) * plotHeight;
-
-    ctx.strokeStyle = '#48c7ff';
-    ctx.lineWidth = 2;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    visibleSamples.forEach((sample, index) => {
-      const x = xFor(sample.time);
-      const y = yFor(sample.voltage);
-      if (index === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.stroke();
-
-    // Маркеры отдельных измерений хорошо заметны при низкой частоте передачи.
-    ctx.fillStyle = '#b7edff';
-    for (const sample of visibleSamples) {
-      ctx.beginPath();
-      ctx.arc(xFor(sample.time), yFor(sample.voltage), 2.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  connectBtn.addEventListener('click', connect);
-  disconnectBtn.addEventListener('click', disconnect);
-  clearBtn.addEventListener('click', () => {
-    voltageSamples.length = 0;
-    receivedCount = 0;
-    setText('count', '0');
-    drawChart();
-  });
-
-  if ('ResizeObserver' in window) {
-    new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
-  } else {
     window.addEventListener('resize', resizeCanvas);
-  }
-  resizeCanvas();
-</script>
+    requestAnimationFrame(draw);
+  </script>
 </body>
+
 </html>

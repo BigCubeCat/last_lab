@@ -42,6 +42,14 @@ static const httpd_uri_t uri_frequency = {
     .user_ctx = NULL,
 };
 
+static const httpd_uri_t uri_mode = {
+    .uri = "/mode",
+    .method = HTTP_GET,
+    .handler = mode_get_handler,
+    .user_ctx = NULL,
+};
+
+
 httpd_handle_t start_webserver(void) {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   httpd_handle_t server = NULL;
@@ -51,7 +59,7 @@ httpd_handle_t start_webserver(void) {
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &uri_led));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &uri_pwm));
     ESP_ERROR_CHECK(httpd_register_uri_handler(server, &uri_frequency));
-
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &uri_mode));
     ESP_LOGI("HTTP", "Веб-сервер запущен");
     return server;
   }

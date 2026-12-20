@@ -1,13 +1,17 @@
 <!DOCTYPE html>
 <html lang="ru">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ESP32-C3 PWM Control</title>
+
+    <title>ESP32-C3 Signal Control</title>
+
     <style>
         :root {
             color-scheme: light;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont,
+                "Segoe UI", sans-serif;
         }
 
         body {
@@ -23,7 +27,7 @@
             margin-bottom: 32px;
         }
 
-        .slider-container {
+        .container {
             margin: 18px 0;
             padding: 20px 22px;
             background: #fff;
@@ -32,15 +36,36 @@
             box-shadow: 0 2px 8px rgb(20 30 50 / 5%);
         }
 
-        .slider-container h3 {
-            margin: 0 0 14px;
+        .container h3 {
+            margin: 0 0 16px;
             font-size: 1.05rem;
         }
 
-        input[type="range"] {
-            width: 100%;
-            accent-color: #2563eb;
-            cursor: pointer;
+        .field {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        input[type="number"],
+        select {
+            box-sizing: border-box;
+            min-width: 110px;
+            padding: 9px 12px;
+            border: 1px solid #cbd3df;
+            border-radius: 8px;
+            background: #fff;
+            color: #20242b;
+            font: inherit;
+            font-variant-numeric: tabular-nums;
+        }
+
+        input[type="number"]:focus,
+        select:focus {
+            outline: 2px solid #2563eb;
+            outline-offset: 2px;
         }
 
         .value-display {
@@ -49,136 +74,501 @@
         }
 
         .hint {
-            margin: 8px 0 0;
+            margin: 12px 0 0;
             color: #687386;
             font-size: .88rem;
-            line-height: 1.4;
+            line-height: 1.5;
         }
 
-        #frequencyStatus {
+        .status {
             min-height: 1.2em;
+            margin: 10px 0 0;
             color: #687386;
             font-size: .88rem;
         }
 
-        #frequencyStatus.error {
+        .status.error {
             color: #b42318;
+        }
+
+        .status.success {
+            color: #16803c;
+        }
+
+        .unit {
+            color: #687386;
+            margin-left: 5px;
+        }
+
+        @media (max-width: 480px) {
+            .field {
+                align-items: flex-start;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            input[type="number"],
+            select {
+                width: 100%;
+            }
         }
     </style>
 </head>
+
 <body>
-    <h1>ESP32-C3 PWM Control</h1>
 
-    <section class="slider-container">
-        <h3>Яркость LED (GPIO3)</h3>
-        <input type="range" min="0" max="100" value="0" id="slider1">
-        <p>Уровень: <span id="val1" class="value-display">0</span>%</p>
-    </section>
+    <h1>ESP32-C3 Signal Control</h1>
 
-    <section class="slider-container">
-        <h3>ШИМ-сигнал (GPIO10)</h3>
-        <input type="range" min="0" max="100" value="0" id="slider2">
-        <p>Уровень: <span id="val2" class="value-display">0</span>%</p>
-    </section>
+    <!-- Режим работы -->
 
-    <section class="slider-container">
-        <h3>Частота PWM</h3>
-        <input
-            type="range"
-            min="0"
-            max="10000"
-            step="1"
-            value="914"
-            id="frequencySlider"
-            aria-label="Частота PWM"
-        >
-        <p>Частота: <span id="frequencyValue" class="value-display">5000 Гц</span></p>
-        <p class="hint">
-            Диапазон 10–9000 Гц. Шкала логарифмическая, поэтому низкие частоты
-            можно регулировать точнее. Частота меняется одновременно на GPIO3 и GPIO10.
+    <section class="container">
+        <h3>Режим работы</h3>
+
+        <div class="field">
+            <label for="modeSelect">Тип сигнала:</label>
+
+            <select id="modeSelect">
+                <option value="pwm">Обычный PWM</option>
+                <option value="sine">Синусоида</option>
+            </select>
+        </div>
+
+        <p class="hint" id="modeHint">
+            Обычный ШИМ с постоянным коэффициентом заполнения.
         </p>
-        <p id="frequencyStatus" role="status" aria-live="polite"></p>
+
+        <p class="status" id="modeStatus" role="status" aria-live="polite"></p>
     </section>
+
+
+    <!-- Первый канал -->
+
+    <section class="container">
+        <h3 id="channel1Title">Яркость LED (GPIO3)</h3>
+
+        <div class="field">
+            <label for="channel1">
+                Уровень:
+            </label>
+
+            <div>
+                <input type="number" id="channel1" min="0" max="100" step="1" value="0">
+                <span class="unit">%</span>
+            </div>
+        </div>
+
+        <p class="hint" id="channel1Hint">
+            Значение от 0 до 100%.
+        </p>
+    </section>
+
+
+    <!-- Второй канал -->
+
+    <section class="container">
+        <h3 id="channel2Title">ШИМ-сигнал (GPIO10)</h3>
+
+        <div class="field">
+            <label for="channel2">
+                Уровень:
+            </label>
+
+            <div>
+                <input type="number" id="channel2" min="0" max="100" step="1" value="0">
+                <span class="unit">%</span>
+            </div>
+        </div>
+
+        <p class="hint" id="channel2Hint">
+            Значение от 0 до 100%.
+        </p>
+    </section>
+
+
+    <!-- Частота -->
+
+    <section class="container">
+        <h3 id="frequencyTitle">Частота PWM</h3>
+
+        <div class="field">
+            <label for="frequencyInput">
+                Частота:
+            </label>
+
+            <div>
+                <input type="number" id="frequencyInput" min="10" max="9000" step="1" value="100">
+                <span class="unit">Гц</span>
+            </div>
+        </div>
+
+        <p class="hint" id="frequencyHint">
+            Диапазон 10–9000 Гц.
+            Частота меняется одновременно на GPIO3 и GPIO10.
+        </p>
+
+        <p class="status" id="frequencyStatus" role="status" aria-live="polite"></p>
+    </section>
+
 
     <script>
-        const FREQUENCY_MIN = 10;
-        const FREQUENCY_MAX = 9000;
-        const FREQUENCY_SLIDER_MAX = 10000;
+        // -------------------------------------------------------
+        // Настройки
+        // -------------------------------------------------------
 
-        const frequencySlider = document.getElementById("frequencySlider");
-        const frequencyValue = document.getElementById("frequencyValue");
+        const PWM_MIN = 10;
+        const PWM_MAX = 9000;
+
+        const SINE_MIN = 0.1;
+        const SINE_MAX = 50;
+
+        let sineFrequency = 0.5;
+
+        // Значения должны соответствовать output.c.
+        let currentMode = "pwm";
+
+        let pwmFrequency = 100;
+
+        let modeChanging = false;
+
+
+        // -------------------------------------------------------
+        // DOM
+        // -------------------------------------------------------
+
+        const modeSelect = document.getElementById("modeSelect");
+
+        const modeHint = document.getElementById("modeHint");
+        const modeStatus = document.getElementById("modeStatus");
+
+        const channel1 = document.getElementById("channel1");
+        const channel2 = document.getElementById("channel2");
+
+        const channel1Title = document.getElementById("channel1Title");
+        const channel2Title = document.getElementById("channel2Title");
+
+        const channel1Hint = document.getElementById("channel1Hint");
+        const channel2Hint = document.getElementById("channel2Hint");
+
+        const frequencyInput = document.getElementById("frequencyInput");
+        const frequencyTitle = document.getElementById("frequencyTitle");
+        const frequencyHint = document.getElementById("frequencyHint");
         const frequencyStatus = document.getElementById("frequencyStatus");
 
-        let frequencySendTimeout = null;
 
-        // Перевод позиции ползунка в частоту по логарифмической шкале.
-        function sliderToFrequency(position) {
-            const ratio = position / FREQUENCY_SLIDER_MAX;
-            return Math.round(
-                FREQUENCY_MIN * Math.pow(FREQUENCY_MAX / FREQUENCY_MIN, ratio)
-            );
+        // -------------------------------------------------------
+        // HTTP-запрос
+        // -------------------------------------------------------
+
+        async function sendRequest(url) {
+            const response = await fetch(url, {
+                method: "GET",
+                cache: "no-store"
+            });
+
+            if (!response.ok) {
+                const message = await response.text();
+                throw new Error(message || `HTTP ${response.status}`);
+            }
+
+            return response;
         }
 
-        function frequencyToSlider(frequency) {
-            const ratio = Math.log(frequency / FREQUENCY_MIN) /
-                          Math.log(FREQUENCY_MAX / FREQUENCY_MIN);
-            return Math.round(ratio * FREQUENCY_SLIDER_MAX);
+
+        // -------------------------------------------------------
+        // Статусы
+        // -------------------------------------------------------
+
+        function setStatus(element, message, type = "") {
+            element.textContent = message;
+            element.className = "status " + type;
         }
 
-        function formatFrequency(frequency) {
-            return frequency.toLocaleString("ru-RU") + " Гц";
+
+        // -------------------------------------------------------
+        // Получение текущей частоты
+        // -------------------------------------------------------
+
+        function getCurrentFrequency() {
+            return currentMode === "sine"
+                ? sineFrequency
+                : pwmFrequency;
         }
 
-        async function sendFrequency(frequency) {
-            frequencyStatus.textContent = "Отправка настройки...";
-            frequencyStatus.classList.remove("error");
+
+        // -------------------------------------------------------
+        // Обновление интерфейса при изменении режима
+        // -------------------------------------------------------
+
+        function updateInterface() {
+
+            if (currentMode === "sine") {
+
+                frequencyTitle.textContent = "Частота синусоиды";
+
+                frequencyInput.min = SINE_MIN;
+                frequencyInput.max = SINE_MAX;
+                frequencyInput.value = sineFrequency;
+
+                frequencyHint.textContent =
+                    "Диапазон 1–50 Гц. Задаёт частоту синусоидального сигнала.";
+
+                channel1Title.textContent =
+                    "Амплитуда синусоиды (GPIO3)";
+
+                channel2Title.textContent =
+                    "Амплитуда синусоиды (GPIO10)";
+
+                channel1Hint.textContent =
+                    "Амплитуда первого канала от 0 до 100%.";
+
+                channel2Hint.textContent =
+                    "Амплитуда второго канала от 0 до 100%.";
+
+                modeHint.textContent =
+                    "Генерация синусоидального сигнала посредством ШИМ.";
+
+            } else {
+
+                frequencyTitle.textContent = "Частота PWM";
+
+                frequencyInput.min = PWM_MIN;
+                frequencyInput.max = PWM_MAX;
+                frequencyInput.value = pwmFrequency;
+
+                frequencyHint.textContent =
+                    "Диапазон 10–9000 Гц. Частота общая для обоих каналов.";
+
+                channel1Title.textContent =
+                    "Яркость LED (GPIO3)";
+
+                channel2Title.textContent =
+                    "ШИМ-сигнал (GPIO10)";
+
+                channel1Hint.textContent =
+                    "Значение от 0 до 100%.";
+
+                channel2Hint.textContent =
+                    "Значение от 0 до 100%.";
+
+                modeHint.textContent =
+                    "Обычный ШИМ с постоянным коэффициентом заполнения.";
+            }
+
+            modeSelect.value = currentMode;
+        }
+
+
+        // -------------------------------------------------------
+        // Установка частоты
+        // -------------------------------------------------------
+
+        async function applyFrequency() {
+
+            const frequency = Number(frequencyInput.value);
+
+            const min = currentMode === "sine" ? SINE_MIN : PWM_MIN;
+            const max = currentMode === "sine" ? SINE_MAX : PWM_MAX;
+
+            if (
+                !Number.isInteger(frequency) ||
+                frequency < min ||
+                frequency > max
+            ) {
+                setStatus(
+                    frequencyStatus,
+                    `Введите частоту от ${min} до ${max} Гц`,
+                    "error"
+                );
+                return;
+            }
+
+            setStatus(frequencyStatus, "Отправка настройки...");
 
             try {
-                const response = await fetch(`/frequency?freq=${frequency}`);
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
+
+                await sendRequest(`/frequency?freq=${frequency}`);
+
+                if (currentMode === "sine") {
+                    sineFrequency = frequency;
+                } else {
+                    pwmFrequency = frequency;
                 }
-                frequencyStatus.textContent = "Частота применена";
+
+                setStatus(
+                    frequencyStatus,
+                    "Частота успешно применена",
+                    "success"
+                );
+
             } catch (error) {
-                console.error("Не удалось изменить частоту PWM:", error);
-                frequencyStatus.textContent = "Ошибка отправки настройки";
-                frequencyStatus.classList.add("error");
+
+                console.error("Ошибка установки частоты:", error);
+
+                setStatus(
+                    frequencyStatus,
+                    "Не удалось изменить частоту",
+                    "error"
+                );
             }
         }
 
-        function updateFrequencyFromSlider() {
-            const frequency = sliderToFrequency(Number(frequencySlider.value));
-            frequencyValue.textContent = formatFrequency(frequency);
 
-            // Не отправляем запрос на каждом микрошаге движения ползунка.
-            clearTimeout(frequencySendTimeout);
-            frequencySendTimeout = setTimeout(() => {
-                sendFrequency(frequency);
-            }, 120);
+        // -------------------------------------------------------
+        // Установка значения канала
+        // -------------------------------------------------------
+
+        async function sendDuty(url, input) {
+
+            const percent = Number(input.value);
+
+            if (
+                input.value.trim() === "" ||
+                !Number.isInteger(percent) ||
+                percent < 0 ||
+                percent > 100
+            ) {
+                input.setCustomValidity("Введите значение от 0 до 100");
+                input.reportValidity();
+                return;
+            }
+
+            input.setCustomValidity("");
+
+            // Преобразование процентов в диапазон 0..255.
+            const level = Math.round(percent * 255 / 100);
+
+            /*
+             * В output.c используется инверсия:
+             *
+             * inverted_value = 255 - value
+             *
+             * Для синусоидального режима компенсируем её,
+             * чтобы 100% в интерфейсе соответствовали
+             * максимальной амплитуде.
+             */
+
+            const value = currentMode === "sine"
+                ? 255 - level
+                : level;
+
+            try {
+
+                await sendRequest(`${url}?val=${value}`);
+
+            } catch (error) {
+
+                console.error("Ошибка изменения канала:", error);
+
+                setStatus(
+                    modeStatus,
+                    "Не удалось изменить выходной сигнал",
+                    "error"
+                );
+            }
         }
 
-        function sendDuty(url, percent, valueElementId) {
-            const duty = Math.round(percent * 2.55);
-            document.getElementById(valueElementId).textContent = percent;
 
-            fetch(`${url}?val=${duty}`).catch((error) => {
-                console.error("Не удалось изменить duty cycle:", error);
-            });
+        // -------------------------------------------------------
+        // Переключение PWM / SINE
+        // -------------------------------------------------------
+
+        async function changeMode() {
+
+            const nextMode = modeSelect.value;
+
+            if (nextMode === currentMode || modeChanging) {
+                return;
+            }
+
+            const previousMode = currentMode;
+
+            modeChanging = true;
+            modeSelect.disabled = true;
+
+            setStatus(modeStatus, "Переключение режима...");
+
+            try {
+
+                if (nextMode === "sine") {
+
+                    // Режим синусоиды и её частота.
+                    await sendRequest(
+                        `/mode?mode=sine&freq=${sineFrequency}`
+                    );
+
+                } else {
+
+                    // Возвращаем обычный PWM.
+                    await sendRequest("/mode?mode=pwm");
+                }
+
+                currentMode = nextMode;
+
+                updateInterface();
+
+                // После перехода в SINE устанавливаем амплитуды.
+                if (currentMode === "sine") {
+
+                    await Promise.all([
+                        sendDuty("/led", channel1),
+                        sendDuty("/pwm", channel2)
+                    ]);
+                }
+
+                setStatus(
+                    modeStatus,
+                    currentMode === "sine"
+                        ? "Включена генерация синусоиды"
+                        : "Включён обычный PWM",
+                    "success"
+                );
+
+            } catch (error) {
+
+                console.error("Ошибка переключения режима:", error);
+
+                currentMode = previousMode;
+                updateInterface();
+
+                setStatus(
+                    modeStatus,
+                    "Не удалось переключить режим",
+                    "error"
+                );
+
+            } finally {
+
+                modeChanging = false;
+                modeSelect.disabled = false;
+            }
         }
 
-        document.getElementById("slider1").addEventListener("input", (event) => {
-            sendDuty("/led", event.target.value, "val1");
+
+        // -------------------------------------------------------
+        // Обработчики событий
+        // -------------------------------------------------------
+
+        modeSelect.addEventListener("change", changeMode);
+
+        frequencyInput.addEventListener("change", applyFrequency);
+
+        channel1.addEventListener("change", () => {
+            sendDuty("/led", channel1);
         });
 
-        document.getElementById("slider2").addEventListener("input", (event) => {
-            sendDuty("/pwm", event.target.value, "val2");
+        channel2.addEventListener("change", () => {
+            sendDuty("/pwm", channel2);
         });
 
-        frequencySlider.addEventListener("input", updateFrequencyFromSlider);
 
-        // При загрузке интерфейса сервер уже настроен на 5000 Гц.
-        frequencySlider.value = frequencyToSlider(5000);
-        frequencyValue.textContent = formatFrequency(5000);
+        // -------------------------------------------------------
+        // Инициализация
+        // -------------------------------------------------------
+
+        updateInterface();
+
     </script>
+
 </body>
+
 </html>
