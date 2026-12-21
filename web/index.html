@@ -270,6 +270,7 @@
     }
 
     function parseLine(line) {
+      console.log("parseLine")
       line = line.trim();
       if (!line) return;
 
@@ -279,6 +280,7 @@
       const columns = line.split(/[\s,;]+/).filter(Boolean);
       const valueText = columns.length >= 2 ? columns[1] : columns[0];
       const value = Number(valueText);
+      console.log(value);
 
       // Текстовые сообщения и заголовки просто игнорируются.
       if (Number.isFinite(value)) {
